@@ -177,35 +177,6 @@ class Account {
 
 This allows proper cleanup when deleting Account pointers that might actually point to Loan objects.
 
-### 4. Composition
-
-**Bank contains Users, Users contain Accounts:**
-```cpp
-Bank {
-    vector<User*> users;  // Bank HAS-MANY Users
-}
-
-User {
-    vector<Account*> accounts;  // User HAS-MANY Accounts
-}
-```
-
-### 5. Association (Bidirectional)
-
-**Account knows its User, User knows its Accounts:**
-```cpp
-Account {
-    User* user;  // Back-reference to owner
-}
-
-User {
-    vector<Account*> accounts;  // Forward reference to accounts
-}
-```
-
-This bidirectional relationship allows:
-- Accounts to modify their owner's CIBIL score
-- Users to access all their accounts
 
 ## Data Flow Example
 
@@ -261,110 +232,10 @@ If yes: Account.user→dec_score()  [CIBIL penalty]
 - Inherits all Account behaviors
 - Adds loan-specific functionality
 
-## Memory Structure
 
-```
-Stack:                          Heap:
-┌────────┐                     
-│  bank  │ ──────┐            ┌─────────────┐
-└────────┘       └───────────→│ User Object │
-                               │  - name     │
-                               │  - accounts │───┐
-                               └─────────────┘   │
-                                                 │
-                                                 ↓
-                               ┌──────────────────────┐
-                               │ Account/Loan Object  │
-                               │  - account_num       │
-                               │  - bank_balance      │
-                               │  - user ────────┐    │
-                               └─────────────────│────┘
-                                                 │
-                                                 │ (back-reference)
-                                                 ↓
-                                              [User Object]
-```
 
-## Key Design Decisions
 
-### Why Pointers?
-```cpp
-vector<User*> users;      // Not vector<User>
-vector<Account*> accounts; // Not vector<Account>
-```
 
-**Reasons:**
-1. **Polymorphism**: `Account*` can point to either `Account` or `Loan` objects
-2. **Stability**: Pointers remain valid even when vectors resize
-3. **Shared ownership**: Multiple references to same object (bidirectional relationships)
-
-### Why Protected Password?
-```cpp
-protected:
-    string password;
-```
-
-**Reasons:**
-1. **Encapsulation**: Hide from external access
-2. **Inheritance**: Allow Loan class to access if needed
-3. **Security**: Force validation through `verify_password()` method
-
-### Why Virtual Destructor?
-```cpp
-virtual ~Account() {}
-```
-
-**Reasons:**
-1. **Polymorphic deletion**: Properly cleanup when deleting through base pointer
-2. **Memory safety**: Prevent memory leaks in derived classes
-3. **Best practice**: Always use virtual destructor with inheritance
-
-## Inheritance Benefits in This System
-
-**Without Inheritance (Hypothetical):**
-```cpp
-// Would need separate Loan class with duplicate code
-class Loan {
-    void deposit() { /* duplicate code */ }
-    void withdraw() { /* duplicate code */ }
-    void check_balance() { /* duplicate code */ }
-    void take_loan() { /* new code */ }
-};
-```
-
-**With Inheritance (Actual):**
-```cpp
-class Loan : public Account {
-    // Inherits deposit, withdraw, check_balance
-    void take_loan() { /* only new code */ }
-    void repay_loan() { /* only new code */ }
-};
-```
-
-## CIBIL Score Logic Flow
-
-```
-Transaction Occurs
-       ↓
-Successful Deposit/Withdraw
-       ↓
-   +1 to CIBIL Score
-       ↓
-Balance < Min Balance?
-       ↓ (Yes)
-   -5 to CIBIL Score
-
-Take Loan (if score ≥ 500)
-       ↓
-Loan Disbursed
-       ↓
-   -100 to CIBIL Score
-
-Repay Loan
-       ↓
-Loan Closed
-       ↓
-   +100 to CIBIL Score
 ```
 
 ---
